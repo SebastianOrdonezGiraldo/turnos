@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Turnos Farmacia - PriorityQueue</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 24px; }
+        .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+        input, select, button { padding: 10px; font-size: 14px; }
+        button { cursor: pointer; }
+        .box { border: 1px solid #ddd; border-radius: 10px; padding: 16px; margin-top: 16px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { border-bottom: 1px solid #eee; padding: 8px; text-align: left; }
+        .muted { color: #666; font-size: 13px; }
+        .highlight { font-weight: 700; }
+    </style>
+</head>
+<body>
+<h2>Simulador de Turnos (Entrega de Medicamentos) - PriorityQueue</h2>
+<p class="muted">Orden: mayor prioridad primero. Si empatan, el que llegó primero.</p>
+
+<div class="box">
+    <h3>Crear turno</h3>
+    <div class="row">
+        <input id="nombre" placeholder="Nombre del paciente" />
+        <input id="medicamento" placeholder="Medicamento" />
+
+        <select id="prioridad">
+            <option value="URGENTE">URGENTE</option>
+            <option value="ADULTO_MAYOR">ADULTO_MAYOR</option>
+            <option value="EMBARAZADA">EMBARAZADA</option>
+            <option value="NORMAL" selected>NORMAL</option>
+        </select>
+
+        <button onclick="crearTurno()">Agregar</button>
+        <button onclick="resetCola()">Reset</button>
+    </div>
+    <p id="msgCrear" class="muted"></p>
+</div>
+
+<div class="box">
+    <h3>Atender siguiente</h3>
+    <div class="row">
+        <button onclick="atender()">Atender</button>
+        <span id="atendido" class="highlight"></span>
+    </div>
+</div>
+
+<div class="box">
+    <h3>Cola de espera</h3>
+    <button onclick="cargarCola()">Actualizar cola</button>
+    <table>
+        <thead>
+        <tr>
+            <th>ID</th>
+            <th>Nombre</th>
+            <th>Medicamento</th>
+            <th>Prioridad</th>
+            <th>Llegada</th>
+        </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+    </table>
+</div>
+
+<script>
+    async function crearTurno() {
+        const nombre = document.getElementById("nombre").value.trim();
+        const medicamento = document.getElementById("medicamento").value.trim();
+        const prioridad = document.getElementById("prioridad").value;
+
+        const res = await fetch("/api/turnos", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ nombre, medicamento, prioridad })
+        });
+        const data = await res.json();
+
+        document.getElementById("msgCrear").textContent =
+            `Turno creado: ID ${data.id} - ${data.nombre} (${data.prioridad})`;
+
+        document.getElementById("nombre").value = "";
+        document.getElementById("medicamento").value = "";
+
+        await cargarCola();
+    }
+
+    async function atender() {
+        const res = await fetch("/api/atender", { method: "POST" });
+        const data = await res.json();
+
+        if (data.mensaje) {
+            document.getElementById("atendido").textContent = data.mensaje;
+        } else {
+            document.getElementById("atendido").textContent =
+                `Atendiendo: ID ${data.id} - ${data.nombre} | ${data.medicamento} (${data.prioridad})`;
+        }
+        await cargarCola();
+    }
+
+    async function cargarCola() {
+        const res = await fetch("/api/cola");
+        const lista = await res.json();
+
+        const tbody = document.getElementById("tbody");
+        tbody.innerHTML = "";
+
+        for (const t of lista) {
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+        <td>${t.id}</td>
+        <td>${t.nombre}</td>
+        <td>${t.medicamento}</td>
+        <td>${t.prioridad}</td>
+        <td>${t.llegada}</td>
+      `;
+            tbody.appendChild(tr);
+        }
+    }
+
+    async function resetCola() {
+        await fetch("/api/reset", { method: "POST" });
+        document.getElementById("atendido").textContent = "";
+        document.getElementById("msgCrear").textContent = "Cola reiniciada";
+        await cargarCola();
+    }
+
+    cargarCola();
+</script>
+</body>
+</html>
